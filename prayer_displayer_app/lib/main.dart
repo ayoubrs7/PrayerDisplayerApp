@@ -15,45 +15,50 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   bool test = true;
-
+  bool isScanning = false;
   List<BluetoothDevice> devices = [];
 
-  @override
-  void initState() {
-    super.initState();
-    startScanning();
+  List<int> stringToUnicode(String input) {
+    return input.codeUnits;
+  }
+
+  void sendMessages(BluetoothDevice device, String message) async {
+    List<BluetoothService> services = await device.discoverServices();
+    services.forEach((service) async {
+      var characteristics = service.characteristics;
+      for (BluetoothCharacteristic c in characteristics) {
+        if (c.characteristicUuid.toString().length > 5) {
+          print("writing to characteristic: ${c}");
+          await c.write(stringToUnicode(message));
+        }
+      }
+    });
+  }
+
+  void connectToDevice(BluetoothDevice device) async {
+    await device.connect();
+    await device.requestMtu(512);
+    print("Connected to device: ${device}");
+  
   }
 
   void startScanning() async {
-    devices.clear();
-    await FlutterBluePlus.startScan(withNames: ["PrayerDisplayer"], timeout: Duration(seconds: 4));
+    isScanning = true;
+    setState(() {
+      devices.clear();
+    });
+
+    await FlutterBluePlus.startScan(
+        withNames: ["PrayerDisplayer"], timeout: Duration(seconds: 4));
     FlutterBluePlus.scanResults.listen((event) async {
+      isScanning = false;
       for (ScanResult result in event) {
-        if (result.device.platformName == "PrayerDisplayer") {
+        if (result.device.platformName == "PrayerDisplayer" &&
+            !devices.contains(result.device)) {
           setState(() {
             print("Found a device: ${result.device}");
-            devices = [result.device];
+            devices.add(result.device);
           });
-          await result.device.connect();
-
-          await result.device.requestMtu(512);
-
-          print("Connected to device: ${result.device}");
-          List<BluetoothService> services =
-              await result.device.discoverServices();
-          services.forEach((service) async {
-            var characteristics = service.characteristics;
-            for (BluetoothCharacteristic c in characteristics) {
-              if(c.characteristicUuid.toString().length > 5){
-                print("writing to characteristic: ${c}");
-                // write Prayer Displayer is ON !
-                await c.write([0x50, 0x72, 0x61, 0x79, 0x65, 0x72, 0x20, 0x44, 0x69, 0x73, 0x70, 0x6c, 0x61, 0x79, 0x65, 0x72, 0x20, 0x69, 0x73, 0x20, 0x4f, 0x4e, 0x20, 0x21]);
-              }
-
-            }
-          });
-
-          FlutterBluePlus.stopScan();
           return;
         }
       }
@@ -67,14 +72,84 @@ class _HomeState extends State<Home> {
           title: Text('Prayer Displayer title $test'),
           centerTitle: true,
         ),
-        body: ListView.builder(
-          itemCount: devices.length,
-          itemBuilder: (context, index) {
-            return ListTile(
-              title: Text(devices[index].toString()),
-            );
-          },
-        ),
+
+body: ListView.builder(
+  itemCount: devices.length,
+  itemBuilder: (context, index) {
+    return ListTile(
+      title: Text(devices[index].platformName),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ElevatedButton(
+            onPressed: () {
+              connectToDevice(devices[index]);
+              showDialog(
+                context: context,
+                builder: (BuildContext context) {
+                  return AlertDialog(
+                    title: Text('Connected'),
+                    content: Text(
+                        'You have connected to ${devices[index].toString()}'),
+                    actions: <Widget>[
+                      TextButton(
+                        child: Text('OK'),
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+            child: Text('Connect'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              devices[index].disconnect();
+              setState(() {
+                devices.removeAt(index);
+              });
+            },
+            child: Text('Disconnect'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (BuildContext context) {
+                  String inputText = '';
+                  return AlertDialog(
+                    title: Text('Enter text to send'),
+                    content: TextField(
+                      onChanged: (value) {
+                        inputText = value;
+                      },
+                    ),
+                    actions: <Widget>[
+                      TextButton(
+                        child: Text('Send'),
+                        onPressed: () {
+                          // Replace this with the code to send the input text
+                          // For example:
+                          // sendTextToDevice(devices[index], inputText);
+                          sendMessages(devices[index], inputText);
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+            child: Text('Send Text'),
+          ),
+        ],
+      ),
+    );
+  },
+),
 
         // body: Container(
         //   color: Colors.grey[400],
@@ -84,9 +159,13 @@ class _HomeState extends State<Home> {
 
         floatingActionButton: FloatingActionButton(
           onPressed: () {
-            startScanning();
+            if (!isScanning) {
+              startScanning();
+            } else {
+              FlutterBluePlus.stopScan();
+            }
           },
-          child: Icon(Icons.add),
+          child: Text('Scan'),
         ));
   }
 
