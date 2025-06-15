@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:prayer_displayer_app/models/prayer_time.dart';
 import 'package:prayer_displayer_app/services/prayer_service.dart';
 
-/// Screen that displays today's prayer times
+/// Screen that displays prayer times for the selected day
 class PrayerTimesScreen extends StatefulWidget {
   @override
   _PrayerTimesScreenState createState() => _PrayerTimesScreenState();
@@ -13,6 +14,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   bool isLoading = true;
   String? errorMessage;
   bool usingCachedData = false;
+  DailyPrayers? _displayedPrayers;
 
   @override
   void initState() {
@@ -34,9 +36,11 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       }
       
       await _prayerService.getPrayerTimings();
+      
       setState(() {
         isLoading = false;
         usingCachedData = forceRefresh ? false : true;
+        _displayedPrayers = _prayerService.selectedDayPrayers;
       });
     } catch (e) {
       setState(() {
@@ -46,13 +50,48 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     }
   }
 
+  /// Navigate to the next day
+  Future<void> _goToNextDay() async {
+    final nextDayPrayers = await _prayerService.nextDay();
+    if (nextDayPrayers != null) {
+      setState(() {
+        _displayedPrayers = nextDayPrayers;
+      });
+    }
+  }
+
+  /// Navigate to the previous day
+  Future<void> _goToPreviousDay() async {
+    final prevDayPrayers = await _prayerService.previousDay();
+    if (prevDayPrayers != null) {
+      setState(() {
+        _displayedPrayers = prevDayPrayers;
+      });
+    }
+  }
+
+  /// Go to today
+  Future<void> _goToToday() async {
+    final todayPrayers = await _prayerService.goToToday();
+    if (todayPrayers != null) {
+      setState(() {
+        _displayedPrayers = todayPrayers;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Today\'s Prayers'),
+        title: Text(_buildTitle()),
         centerTitle: true,
         actions: [
+          IconButton(
+            icon: Icon(Icons.today),
+            tooltip: 'Go to Today',
+            onPressed: _goToToday,
+          ),
           IconButton(
             icon: Icon(Icons.refresh),
             tooltip: 'Refresh Data',
@@ -65,6 +104,22 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         child: _buildBody(),
       ),
     );
+  }
+
+  /// Build the title based on selected date
+  String _buildTitle() {
+    if (isLoading) return 'Loading Prayers...';
+    
+    final now = DateTime.now();
+    final selectedDate = _prayerService.selectedDate;
+    
+    if (selectedDate.year == now.year && 
+        selectedDate.month == now.month && 
+        selectedDate.day == now.day) {
+      return "Today's Prayers";
+    }
+    
+    return DateFormat('MMMM d, yyyy').format(selectedDate);
   }
 
   Widget _buildBody() {
@@ -94,9 +149,9 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       );
     }
 
-    if (_prayerService.todayPrayers == null) {
+    if (_displayedPrayers == null) {
       return Center(
-        child: Text('No prayer times available for today.'),
+        child: Text('No prayer times available for the selected date.'),
       );
     }
 
@@ -107,9 +162,53 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _buildDateNavigation(),
+            SizedBox(height: 16),
             _buildLocationInfo(),
             SizedBox(height: 16),
             _buildPrayerTimesList(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateNavigation() {
+    return Card(
+      elevation: 3,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            IconButton(
+              icon: Icon(Icons.arrow_back_ios),
+              onPressed: _prayerService.hasPreviousDay() ? _goToPreviousDay : null,
+              tooltip: 'Previous Day',
+            ),
+            Column(
+              children: [
+                Text(
+                  DateFormat('MMMM d, yyyy').format(_prayerService.selectedDate),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  _isToday() ? 'Today' : _getDayName(_prayerService.selectedDate),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey[600],
+                  ),
+                ),
+              ],
+            ),
+            IconButton(
+              icon: Icon(Icons.arrow_forward_ios),
+              onPressed: _prayerService.hasNextDay() ? _goToNextDay : null,
+              tooltip: 'Next Day',
+            ),
           ],
         ),
       ),
@@ -144,11 +243,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                 ),
               ],
             ),
-            SizedBox(height: 8),
-            Text(
-              'Date: ${_formatDate(_prayerService.todayPrayers!.date)}',
-              style: TextStyle(fontSize: 16),
-            ),
           ],
         ),
       ),
@@ -172,9 +266,9 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             ),
             SizedBox(height: 16),
             ...List.generate(
-              _prayerService.todayPrayers!.prayers.length,
+              _displayedPrayers!.prayers.length,
               (index) => _buildPrayerTimeItem(
-                _prayerService.todayPrayers!.prayers[index],
+                _displayedPrayers!.prayers[index],
                 index,
               ),
             ),
@@ -188,7 +282,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     return Container(
       padding: EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
-        border: index < _prayerService.todayPrayers!.prayers.length - 1
+        border: index < _displayedPrayers!.prayers.length - 1
             ? Border(bottom: BorderSide(color: Colors.grey.shade300))
             : null,
       ),
@@ -238,7 +332,13 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     }
   }
 
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+  String _getDayName(DateTime date) {
+    return DateFormat('EEEE').format(date); // Returns the full day name (e.g., "Monday")
+  }
+
+  bool _isToday() {
+    final now = DateTime.now();
+    final selected = _prayerService.selectedDate;
+    return now.year == selected.year && now.month == selected.month && now.day == selected.day;
   }
 }

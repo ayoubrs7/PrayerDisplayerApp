@@ -20,16 +20,23 @@ class DailyPrayers {
     if (rawData.isEmpty) return null;
     
     final today = DateTime.now();
-    final dayStr = today.day.toString().padLeft(2, '0');
-    final monthStr = today.month.toString().padLeft(2, '0');
-    final yearStr = today.year.toString();
+    return getForDate(rawData, today);
+  }
+  
+  /// Get prayers for a specific date
+  static DailyPrayers? getForDate(List<Map<String, dynamic>> rawData, DateTime date) {
+    if (rawData.isEmpty) return null;
+    
+    final dayStr = date.day.toString().padLeft(2, '0');
+    final monthStr = date.month.toString().padLeft(2, '0');
+    final yearStr = date.year.toString();
     
     // Find today's data
     for (var day in rawData) {
-      final date = day['date']['gregorian'];
-      if (date['day'] == dayStr && 
-          date['month']['number'].toString().padLeft(2, '0') == monthStr && 
-          date['year'] == yearStr) {
+      final dateData = day['date']['gregorian'];
+      if (dateData['day'] == dayStr && 
+          dateData['month']['number'].toString().padLeft(2, '0') == monthStr && 
+          dateData['year'] == yearStr) {
         
         // Extract prayer times
         final timings = day['timings'];
@@ -42,7 +49,7 @@ class DailyPrayers {
           }
         }
         
-        return DailyPrayers(date: today, prayers: prayers);
+        return DailyPrayers(date: date, prayers: prayers);
       }
     }
     

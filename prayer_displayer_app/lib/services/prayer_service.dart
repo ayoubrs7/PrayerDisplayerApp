@@ -27,8 +27,17 @@ class PrayerService {
   /// Raw data from API
   List<Map<String, dynamic>> rawPrayerData = [];
   
+  /// Selected date prayers
+  DailyPrayers? selectedDayPrayers;
+  
   /// Today's prayers
   DailyPrayers? todayPrayers;
+  
+  /// Currently selected date
+  DateTime _selectedDate = DateTime.now();
+  
+  /// Get the currently selected date
+  DateTime get selectedDate => _selectedDate;
   
   /// Current location
   String? currentCity;
@@ -86,10 +95,11 @@ class PrayerService {
         
         // Check if we have cached data for the current month and location
         final cachedData = await _getCachedPrayerData(city, country);
-        if (cachedData != null && !isDefaultLocation) {
-          print("Using cached prayer data for $city, $country");
+        if (cachedData != null && !isDefaultLocation) {          print("Using cached prayer data for $city, $country");
           rawPrayerData = cachedData;
           todayPrayers = DailyPrayers.getToday(rawPrayerData);
+          selectedDayPrayers = todayPrayers;
+          _selectedDate = DateTime.now();
           _updatePrayerTimingsFromRawData();
           return;
         }
@@ -120,10 +130,11 @@ class PrayerService {
 
       // Check again if we have cached data for the updated location
       final cachedData = await _getCachedPrayerData(city, country);
-      if (cachedData != null) {
-        print("Using cached prayer data");
+      if (cachedData != null) {        print("Using cached prayer data");
         rawPrayerData = cachedData;
         todayPrayers = DailyPrayers.getToday(rawPrayerData);
+        selectedDayPrayers = todayPrayers;
+        _selectedDate = DateTime.now();
         _updatePrayerTimingsFromRawData();
         return;
       }
@@ -138,8 +149,7 @@ class PrayerService {
       
       if (response.statusCode == 200) {
         var responseJson = jsonDecode(response.body);
-        
-        // Store raw data
+          // Store raw data
         rawPrayerData = List<Map<String, dynamic>>.from(responseJson['data']);
         
         // Cache the data
@@ -147,6 +157,8 @@ class PrayerService {
         
         // Extract today's prayers
         todayPrayers = DailyPrayers.getToday(rawPrayerData);
+        selectedDayPrayers = todayPrayers;
+        _selectedDate = DateTime.now();
         
         // Update prayer timings for BLE
         _updatePrayerTimings(response.body);
@@ -381,5 +393,53 @@ class PrayerService {
       print("Error sending timings to device: $e");
       rethrow;
     }
+  }
+
+  /// Set the selected date and update the prayer data
+  Future<DailyPrayers?> setSelectedDate(DateTime date) async {
+    _selectedDate = date;
+    selectedDayPrayers = DailyPrayers.getForDate(rawPrayerData, date);
+    return selectedDayPrayers;
+  }
+  
+  /// Navigate to the next day
+  Future<DailyPrayers?> nextDay() async {
+    final nextDate = _selectedDate.add(Duration(days: 1));
+    
+    // Check if we're still in the same month
+    if (nextDate.month != _selectedDate.month) {
+      return null; // Don't go to next month
+    }
+    
+    return await setSelectedDate(nextDate);
+  }
+  
+  /// Navigate to the previous day
+  Future<DailyPrayers?> previousDay() async {
+    final prevDate = _selectedDate.subtract(Duration(days: 1));
+    
+    // Check if we're still in the same month
+    if (prevDate.month != _selectedDate.month) {
+      return null; // Don't go to previous month
+    }
+    
+    return await setSelectedDate(prevDate);
+  }
+  
+  /// Check if there's a next day available (still in the same month)
+  bool hasNextDay() {
+    final nextDate = _selectedDate.add(Duration(days: 1));
+    return nextDate.month == _selectedDate.month;
+  }
+  
+  /// Check if there's a previous day available (still in the same month)
+  bool hasPreviousDay() {
+    final prevDate = _selectedDate.subtract(Duration(days: 1));
+    return prevDate.month == _selectedDate.month;
+  }
+  
+  /// Go to today
+  Future<DailyPrayers?> goToToday() async {
+    return await setSelectedDate(DateTime.now());
   }
 }
