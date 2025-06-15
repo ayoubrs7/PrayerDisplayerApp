@@ -12,6 +12,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   final PrayerService _prayerService = PrayerService();
   bool isLoading = true;
   String? errorMessage;
+  bool usingCachedData = false;
 
   @override
   void initState() {
@@ -19,17 +20,23 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     _loadPrayerTimes();
   }
 
-  /// Load prayer times from API
-  Future<void> _loadPrayerTimes() async {
+  /// Load prayer times from API or cache
+  Future<void> _loadPrayerTimes({bool forceRefresh = false}) async {
     setState(() {
       isLoading = true;
       errorMessage = null;
+      usingCachedData = false;
     });
 
     try {
+      if (forceRefresh) {
+        await _prayerService.clearCache();
+      }
+      
       await _prayerService.getPrayerTimings();
       setState(() {
         isLoading = false;
+        usingCachedData = forceRefresh ? false : true;
       });
     } catch (e) {
       setState(() {
@@ -45,9 +52,16 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       appBar: AppBar(
         title: const Text('Today\'s Prayers'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: Icon(Icons.refresh),
+            tooltip: 'Refresh Data',
+            onPressed: () => _loadPrayerTimes(forceRefresh: true),
+          ),
+        ],
       ),
       body: RefreshIndicator(
-        onRefresh: _loadPrayerTimes,
+        onRefresh: () => _loadPrayerTimes(forceRefresh: true),
         child: _buildBody(),
       ),
     );
