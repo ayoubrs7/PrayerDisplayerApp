@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fbp;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:prayer_displayer_app/services/bluetooth_service.dart';
 import 'package:prayer_displayer_app/models/prayer_time.dart';
 
@@ -33,6 +34,13 @@ class PrayerService {
   String? currentCity;
   String? currentCountry;
   
+  /// Cache keys
+  static const String _cacheKeyPrayerData = 'prayer_data';
+  static const String _cacheKeyCity = 'city';
+  static const String _cacheKeyCountry = 'country';
+  static const String _cacheKeyMonth = 'month';
+  static const String _cacheKeyYear = 'year';
+  
   /// Gets current date and time
   DateTime get currentTime => DateTime.now();
 
@@ -57,7 +65,6 @@ class PrayerService {
     
     return true;
   }
-
   /// Get current location and fetch prayer times
   Future<void> getPrayerTimings() async {
     try {
@@ -66,7 +73,29 @@ class PrayerService {
       
       var city = 'Mecca'; // Default city
       var country = 'Saudi Arabia'; // Default country
+      bool isDefaultLocation = true;
       
+      // First check if we have cached location
+      final cachedLocation = await _getCachedLocation();
+      if (cachedLocation != null) {
+        city = cachedLocation['city']!;
+        country = cachedLocation['country']!;
+        currentCity = city;
+        currentCountry = country;
+        isDefaultLocation = (city == 'Mecca' && country == 'Saudi Arabia');
+        
+        // Check if we have cached data for the current month and location
+        final cachedData = await _getCachedPrayerData(city, country);
+        if (cachedData != null && !isDefaultLocation) {
+          print("Using cached prayer data for $city, $country");
+          rawPrayerData = cachedData;
+          todayPrayers = DailyPrayers.getToday(rawPrayerData);
+          _updatePrayerTimingsFromRawData();
+          return;
+        }
+      }
+      
+      // Only get current position if we don't have cached data or if we're using default location
       try {
         var position = await Geolocator.getCurrentPosition(
           desiredAccuracy: LocationAccuracy.high
@@ -86,7 +115,17 @@ class PrayerService {
         currentCountry = country;
       } catch (e) {
         print("Failed to get placemark: $e");
-        print("Using default location: $city, $country");
+        print("Using location: $city, $country");
+      }
+
+      // Check again if we have cached data for the updated location
+      final cachedData = await _getCachedPrayerData(city, country);
+      if (cachedData != null) {
+        print("Using cached prayer data");
+        rawPrayerData = cachedData;
+        todayPrayers = DailyPrayers.getToday(rawPrayerData);
+        _updatePrayerTimingsFromRawData();
+        return;
       }
 
       // Construct API URL
@@ -103,6 +142,9 @@ class PrayerService {
         // Store raw data
         rawPrayerData = List<Map<String, dynamic>>.from(responseJson['data']);
         
+        // Cache the data
+        await _cachePrayerData(city, country, rawPrayerData);
+        
         // Extract today's prayers
         todayPrayers = DailyPrayers.getToday(rawPrayerData);
         
@@ -114,6 +156,148 @@ class PrayerService {
     } catch (e) {
       print("Error getting prayer timings: $e");
       rethrow;
+    }
+  }
+
+  /// Cache prayer data for current month
+  Future<void> _cachePrayerData(String city, String country, List<Map<String, dynamic>> data) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Save the prayer data
+      await prefs.setString(_cacheKeyPrayerData, jsonEncode(data));
+      
+      // Save the location and month information for validation
+      await prefs.setString(_cacheKeyCity, city);
+      await prefs.setString(_cacheKeyCountry, country);
+      await prefs.setInt(_cacheKeyMonth, currentTime.month);
+      await prefs.setInt(_cacheKeyYear, currentTime.year);
+      
+      print("Prayer data cached successfully");
+    } catch (e) {
+      print("Error caching prayer data: $e");
+    }
+  }
+
+  /// Get cached prayer data if it's valid for current month and location
+  Future<List<Map<String, dynamic>>?> _getCachedPrayerData(String city, String country) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Check if we have cache data
+      if (!prefs.containsKey(_cacheKeyPrayerData)) {
+        return null;
+      }
+      
+      // Check if the cache is for the current month
+      final cachedMonth = prefs.getInt(_cacheKeyMonth);
+      final cachedYear = prefs.getInt(_cacheKeyYear);
+      if (cachedMonth != currentTime.month || cachedYear != currentTime.year) {
+        print("Cache is for a different month");
+        return null;
+      }
+      
+      // Check if the cache is for the same location
+      final cachedCity = prefs.getString(_cacheKeyCity);
+      final cachedCountry = prefs.getString(_cacheKeyCountry);
+      if (cachedCity != city || cachedCountry != country) {
+        print("Cache is for a different location");
+        return null;
+      }
+      
+      // Get the cached data
+      final cachedDataString = prefs.getString(_cacheKeyPrayerData);
+      if (cachedDataString == null) {
+        return null;
+      }
+      
+      return List<Map<String, dynamic>>.from(jsonDecode(cachedDataString));
+    } catch (e) {
+      print("Error retrieving cached prayer data: $e");
+      return null;
+    }
+  }
+
+  /// Get cached location
+  Future<Map<String, String>?> _getCachedLocation() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      final cachedCity = prefs.getString(_cacheKeyCity);
+      final cachedCountry = prefs.getString(_cacheKeyCountry);
+      
+      if (cachedCity != null && cachedCountry != null) {
+        return {
+          'city': cachedCity,
+          'country': cachedCountry,
+        };
+      }
+      
+      return null;
+    } catch (e) {
+      print("Error retrieving cached location: $e");
+      return null;
+    }
+  }
+
+  /// Clear cached prayer data
+  Future<void> clearCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cacheKeyPrayerData);
+      await prefs.remove(_cacheKeyCity);
+      await prefs.remove(_cacheKeyCountry);
+      await prefs.remove(_cacheKeyMonth);
+      await prefs.remove(_cacheKeyYear);
+      print("Prayer data cache cleared");
+    } catch (e) {
+      print("Error clearing prayer data cache: $e");
+    }
+  }
+
+  /// Update prayer timings from raw data (used when loading from cache)
+  void _updatePrayerTimingsFromRawData() {
+    prayerTimings.clear();
+    
+    for (var day in rawPrayerData) {
+      var timings = day["timings"];
+      var date = day["date"]["gregorian"];
+      
+      List<int> timingsList = [];
+      
+      // Add date marker and date information
+      timingsList.add(0x42); // Date marker
+      timingsList.add(int.parse(date["day"]));
+      timingsList.add(date["month"]["number"]);
+      
+      // Split year into two parts (e.g. 20 and 25 for 2025)
+      timingsList.add(int.parse(date["year"].substring(0, 2)));
+      timingsList.add(int.parse(date["year"].substring(2, 4)));
+
+      // Add prayer times
+      for (var key in timings.keys) {
+        // Skip non-prayer timings
+        if (key == "Sunrise" ||
+            key == "Sunset" ||
+            key == "Midnight" ||
+            key == "Firstthird" ||
+            key == "Lastthird" ||
+            key == "Imsak") {
+          continue;
+        }
+        
+        var time = timings[key];
+        var timeSplit = time.split(":");
+        
+        // Add hour
+        timingsList.add(int.parse(timeSplit[0]));
+        
+        // Add minute
+        timeSplit = timeSplit[1].split(" ");
+        timingsList.add(int.parse(timeSplit[0]));
+      }
+      
+      prayerTimings.add(timingsList);
     }
   }
 
