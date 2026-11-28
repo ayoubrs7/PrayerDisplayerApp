@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:prayer_displayer_app/screens/navigation_container.dart';
@@ -63,7 +63,9 @@ class PrayerDisplayerApp extends StatelessWidget {
   /// Returns platform-specific home screen
   Widget _getPlatformSpecificHome() {
     // Check if running on Android or iOS
-    if (Platform.isAndroid || Platform.isIOS) {
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS)) {
       return const NavigationContainer();
     } else {
       // Show unsupported platform message for desktop and web

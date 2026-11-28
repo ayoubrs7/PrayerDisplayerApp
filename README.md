@@ -1,32 +1,25 @@
 # Prayer Displayer App
 
-A cross-platform mobile application built with Flutter that displays accurate prayer times based on the user's location. The app provides daily prayer times and allows users to browse through prayer schedules for the current month.
+Prayer Displayer is a Flutter app for Android and iOS. It shows daily prayer times for your city and sends schedules over Bluetooth Low Energy to a [Prayer Displayer running the companion firmware](https://github.com/ayoubrs7/PrayerDisplayer).
 
-## Features
+## View prayer times
 
-- **Location-Based Prayer Times**: Automatically fetches prayer times based on the user's current location
-- **Monthly Prayer Schedule**: Allows users to navigate through the entire month's prayer schedule
-- **Data Caching**: Stores prayer times locally for faster loading and offline access
-- **Bluetooth Connectivity**: Sends prayer times to compatible Bluetooth devices
-- **Optimized Location Services**: Minimizes battery usage by intelligently checking location only when needed
-- **Cross-Platform**: Works on iOS, Android, and desktop platforms
+Open **Prayer Times** and allow location access to look up your city's schedule. Browse any day in the current month. Once downloaded, the current month's schedule is cached on the phone for offline viewing.
 
-## Technical Details
+The app uses your location to look up a city and country. It sends the city and country to [Aladhan](https://aladhan.com/prayer-times-api) to fetch prayer times.
 
-- Built with Flutter for cross-platform compatibility
-- Uses the Aladhan Prayer Times API for accurate prayer calculations
-- Implements caching with SharedPreferences for improved performance
-- Employs Geolocator and Geocoding for location services
-- Features Flutter Blue Plus for Bluetooth connectivity
-- Includes comprehensive test coverage with Flutter Test
+## Sync a displayer
 
-## Project Structure
+1. Turn on Bluetooth and power on the displayer.
+2. Open **Displayer**, tap **Scan for devices**, and connect to your displayer.
+3. Tap **Send prayer times**. Firmware that supports yearly schedules receives up to a year of prayer times. Older firmware receives the current month.
 
-- `lib/models/`: Data models for prayer times
-- `lib/screens/`: UI screens and widgets
-- `lib/services/`: Business logic and API services
-- `test/`: Test suites for models, services, and UI
+After a power loss, reconnect to restore the clock for a saved yearly schedule. For older firmware, use **Send prayer times** again.
 
-## Getting Started
+### Screen-off hours
 
-See the [prayer_displayer_app/README.md](prayer_displayer_app/README.md) for detailed installation and development instructions.
+On firmware that supports screen-off scheduling, connect to the displayer and open **Screen-off hours**. Set the off and on times, then tap **Save**. The window repeats daily using your phone's local time, including overnight windows such as 10 PM to 6 AM. Turn off **Repeat every day** and save to disable it. The displayer saves the setting across restarts. Reconnect after a restart to restore its clock.
+
+## Development
+
+See the [Flutter app README](prayer_displayer_app/README.md) for setup, testing, and a guide to the source code.
