@@ -1,0 +1,19 @@
+# Local editor settings
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Local OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local configuration and signing credentials
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties

@@ -71,7 +71,7 @@ class _DeviceListScreenState extends State<DeviceListScreen> {
       if (success != null) _showFeedback(success);
     } catch (error) {
       debugPrint('$status $error');
-      _showFeedback(failure);
+      _showFeedback(error is ScheduleSyncException ? error.message : failure);
     } finally {
       if (mounted) setState(() => _operation = null);
     }
@@ -82,6 +82,37 @@ class _DeviceListScreenState extends State<DeviceListScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _editDisplayOffHours(fbp.BluetoothDevice device) async {
+    DisplayOffHours? hours;
+    var loaded = false;
+    await _runAction(
+      status: 'Reading screen-off hours…',
+      failure:
+          'Could not read screen-off hours. Check the connection and try again.',
+      action: () async {
+        hours = await _bleService.readDisplayOffHours(device);
+        loaded = true;
+      },
+    );
+    if (!mounted || !loaded) return;
+
+    final result = await showDialog<({DisplayOffHours? hours})>(
+      context: context,
+      builder: (context) => _DisplayOffHoursDialog(hours: hours),
+    );
+    if (!mounted || result == null) return;
+
+    await _runAction(
+      status: 'Saving screen-off hours…',
+      failure:
+          'Could not save screen-off hours. Check the connection and try again.',
+      success: result.hours == null
+          ? 'Screen-off schedule disabled.'
+          : 'Screen-off hours saved on the displayer.',
+      action: () => _bleService.saveDisplayOffHours(device, result.hours),
+    );
   }
 
   @override
@@ -167,11 +198,9 @@ class _DeviceListScreenState extends State<DeviceListScreen> {
                       failure:
                           'Could not send prayer times. Check the connection and try again.',
                       success: 'Prayer times sent.',
-                      action: () async {
-                        await _prayerService.getPrayerTimings();
-                        await _prayerService.sendTimingsToDevice(device);
-                      },
+                      action: () => _prayerService.sendTimingsToDevice(device),
                     ),
+                    onEditDisplayOffHours: () => _editDisplayOffHours(device),
                   ),
                 ),
               ),
@@ -188,6 +217,7 @@ class DeviceListItem extends StatelessWidget {
   final bool isBusy;
   final VoidCallback onConnect;
   final VoidCallback onSendTimings;
+  final VoidCallback onEditDisplayOffHours;
 
   const DeviceListItem({
     super.key,
@@ -196,6 +226,7 @@ class DeviceListItem extends StatelessWidget {
     required this.isBusy,
     required this.onConnect,
     required this.onSendTimings,
+    required this.onEditDisplayOffHours,
   });
 
   @override
@@ -242,9 +273,103 @@ class DeviceListItem extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ),
+            if (isConnected)
+              OutlinedButton(
+                onPressed: isBusy ? null : onEditDisplayOffHours,
+                child:
+                    const Text('Screen-off hours', textAlign: TextAlign.center),
+              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DisplayOffHoursDialog extends StatefulWidget {
+  const _DisplayOffHoursDialog({required this.hours});
+
+  final DisplayOffHours? hours;
+
+  @override
+  State<_DisplayOffHoursDialog> createState() => _DisplayOffHoursDialogState();
+}
+
+class _DisplayOffHoursDialogState extends State<_DisplayOffHoursDialog> {
+  late bool _enabled = widget.hours != null;
+  late TimeOfDay _off = _timeOfDay(widget.hours?.offMinute ?? 22 * 60);
+  late TimeOfDay _on = _timeOfDay(widget.hours?.onMinute ?? 6 * 60);
+
+  static TimeOfDay _timeOfDay(int minutes) =>
+      TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
+
+  Future<void> _pickTime({required bool isOffTime}) async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: isOffTime ? _off : _on,
+      helpText: isOffTime ? 'Screen off at' : 'Screen on at',
+    );
+    if (!mounted || time == null) return;
+    setState(() {
+      if (isOffTime) {
+        _off = time;
+      } else {
+        _on = time;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sameTime = _off == _on;
+    final hours = (
+      offMinute: _off.hour * 60 + _off.minute,
+      onMinute: _on.hour * 60 + _on.minute,
+    );
+    return AlertDialog(
+      title: const Text('Screen-off hours'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Repeat every day'),
+            value: _enabled,
+            onChanged: (value) => setState(() => _enabled = value),
+          ),
+          if (_enabled) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Screen off at'),
+              subtitle: Text(_off.format(context)),
+              onTap: () => _pickTime(isOffTime: true),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Screen on at'),
+              subtitle: Text(hours.onMinute < hours.offMinute
+                  ? '${_on.format(context)} (next day)'
+                  : _on.format(context)),
+              onTap: () => _pickTime(isOffTime: false),
+            ),
+            if (sameTime) const Text('Choose different off and on times.'),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _enabled && sameTime
+              ? null
+              : () => Navigator.pop(context, (hours: _enabled ? hours : null)),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

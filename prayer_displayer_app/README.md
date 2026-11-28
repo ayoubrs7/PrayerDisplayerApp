@@ -1,76 +1,38 @@
-# Prayer Displayer App
+# Prayer Displayer Flutter app
 
-A Flutter application that displays daily prayer times based on location and allows navigation through a monthly prayer schedule.
+See the [repository README](../README.md) for features and instructions for connecting a displayer.
 
-## Features
+## Setup
 
-- **Location-Based Prayer Times**: Get accurate prayer times for your current location
-- **Navigate Monthly Schedule**: Browse through prayer times for any day in the current month
-- **Smart Caching**: Prayer times are cached for an entire month for faster loading and offline access
-- **Bluetooth Integration**: Connect and send prayer times to compatible Bluetooth devices
-- **Optimized Performance**: Minimized location checks and API calls for better battery life
+- Install [Flutter](https://docs.flutter.dev/install). The project uses Flutter 3.19.6 and Dart 3.3.4.
+- For Android, install Android SDK Platform 35, NDK 26.1.10909125, and JDK 17 for the [Android Gradle Plugin](https://developer.android.com/build/releases/agp-8-6-0-release-notes).
+- For iOS, set up Xcode and CocoaPods on macOS.
+- Use a physical Android or iOS device and a compatible displayer to test Bluetooth sync.
 
-## Getting Started
+From the repository root, run:
 
-### Prerequisites
-
-- Flutter 3.0.0 or higher
-- Dart 2.17.0 or higher
-- Android Studio / VS Code with Flutter extensions
-- iOS simulator or physical device (for iOS development)
-- Android emulator or physical device (for Android development)
-
-### Installation
-
-1. Clone the repository:
-   ```
-   git clone https://github.com/yourusername/PrayerDisplayerApp.git
-   cd PrayerDisplayerApp/prayer_displayer_app
-   ```
-
-2. Install dependencies:
-   ```
-   flutter pub get
-   ```
-
-3. Run the app:
-   ```
-   flutter run
-   ```
-
-## Development
-
-### Project Structure
-
-- `lib/main.dart` - Application entry point
-- `lib/models/` - Data models for prayer times
-- `lib/screens/` - UI screens and components
-- `lib/services/` - API services and business logic
-- `lib/proto/` - Protocol buffer definitions for data transfer
-- `test/` - Test suites for unit and widget testing
-
-### Key Services
-
-- **PrayerService**: Manages fetching, caching, and navigating prayer times
-- **BluetoothService**: Handles Bluetooth connectivity and data transfer
-
-### Testing
-
-Run the tests with:
+```sh
+cd prayer_displayer_app
+flutter doctor
+flutter pub get
+flutter run
 ```
+
+## Source code
+
+- `lib/main.dart` starts the app and defines its theme.
+- `lib/screens/` contains the prayer schedule and Bluetooth screens.
+- `lib/models/` contains the daily prayer data models.
+- `lib/services/prayer_service.dart` resolves location and fetches and caches prayer times.
+- `lib/services/annual_prayer_schedule.dart` prepares the yearly schedule for compatible firmware.
+- `lib/services/bluetooth_service.dart` handles discovery, sync, and screen-off hours.
+- `test/` covers models, services, widgets, and schedule sync.
+
+## Check changes
+
+Run these commands from this directory:
+
+```sh
+flutter analyze
 flutter test
 ```
-
-The test suite includes:
-- Model tests (prayer_time.dart models)
-- Service tests (PrayerService functionality)
-- Widget tests (UI components)
-
-## Dependencies
-
-- **http**: For API requests
-- **geolocator**: For location services
-- **geocoding**: For converting coordinates to addresses
-- **flutter_blue_plus**: For Bluetooth connectivity
-- **shared_preferences**: For local caching
-- **intl**: For date formatting

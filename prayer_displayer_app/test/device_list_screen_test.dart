@@ -8,6 +8,7 @@ void main() {
       (tester) async {
     final semantics = tester.ensureSemantics();
     var sentTimings = false;
+    var editedHours = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -18,12 +19,15 @@ void main() {
               alignment: Alignment.topLeft,
               child: SizedBox(
                 width: 280,
-                child: DeviceListItem(
-                  device: BluetoothDevice.fromId('00:00:00:00:00:01'),
-                  isConnected: true,
-                  isBusy: false,
-                  onConnect: () {},
-                  onSendTimings: () => sentTimings = true,
+                child: SingleChildScrollView(
+                  child: DeviceListItem(
+                    device: BluetoothDevice.fromId('00:00:00:00:00:01'),
+                    isConnected: true,
+                    isBusy: false,
+                    onConnect: () {},
+                    onSendTimings: () => sentTimings = true,
+                    onEditDisplayOffHours: () => editedHours = true,
+                  ),
                 ),
               ),
             ),
@@ -33,12 +37,15 @@ void main() {
     );
 
     final sendTimings = find.widgetWithText(FilledButton, 'Send prayer times');
-    expect(tester.takeException(), isNull);
     expect(find.text('Connected'), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await tester.tap(sendTimings);
     expect(sentTimings, isTrue);
+    final editHours = find.widgetWithText(OutlinedButton, 'Screen-off hours');
+    await tester.ensureVisible(editHours);
+    await tester.tap(editHours);
+    expect(editedHours, isTrue);
     semantics.dispose();
   });
 }

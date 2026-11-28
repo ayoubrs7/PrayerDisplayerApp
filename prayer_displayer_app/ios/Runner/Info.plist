@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Prayer Displayer App</string>
+	<string>Prayer Displayer</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -45,15 +45,11 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
-	<key>NSBluetoothAlwaysUsageDescription</key>  
-	<string>Need BLE permission</string>  
-	<key>NSBluetoothPeripheralUsageDescription</key>  
-	<string>Need BLE permission</string>  
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>  
-	<string>Need Location permission</string>  
-	<key>NSLocationAlwaysUsageDescription</key>  
-	<string>Need Location permission</string>  
-	<key>NSLocationWhenInUseUsageDescription</key>  
-	<string>Need Location permission</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Prayer Displayer uses Bluetooth to find your display and send prayer times.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>Prayer Displayer uses Bluetooth to find your display and send prayer times.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Prayer Displayer uses your location to find prayer times for your city.</string>
 </dict>
 </plist>
