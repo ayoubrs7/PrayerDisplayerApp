@@ -1,290 +1,246 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fbp;
 import 'package:prayer_displayer_app/services/bluetooth_service.dart';
 import 'package:prayer_displayer_app/services/prayer_service.dart';
 
-/// Widget for displaying a list of Bluetooth devices
 class DeviceListScreen extends StatefulWidget {
+  const DeviceListScreen({super.key});
+
   @override
-  _DeviceListScreenState createState() => _DeviceListScreenState();
+  State<DeviceListScreen> createState() => _DeviceListScreenState();
 }
 
 class _DeviceListScreenState extends State<DeviceListScreen> {
   final BleService _bleService = BleService();
   final PrayerService _prayerService = PrayerService();
-  bool isLoading = false;
+  late final StreamSubscription<List<fbp.ScanResult>> _scanSubscription;
+  String? _operation;
+  bool _hasScanned = false;
 
   @override
   void initState() {
     super.initState();
-    _setupScanResultsListener();
-  }
-
-  /// Setup the listener for scan results
-  void _setupScanResultsListener() {
-    fbp.FlutterBluePlus.scanResults.listen((results) {
-      setState(() {
-        _bleService.isScanning = false;
-        
-        // Process scan results
-        for (fbp.ScanResult result in results) {
-          if (result.device.platformName == "PrayerDisplayer" &&
-              !_bleService.devices.contains(result.device)) {
-            _bleService.devices.add(result.device);
-            print("Found a device: ${result.device.platformName}");
+    _hasScanned = _bleService.devices.isNotEmpty;
+    _scanSubscription = fbp.FlutterBluePlus.onScanResults.listen(
+      (results) {
+        setState(() {
+          for (final result in results) {
+            if (result.device.platformName == 'PrayerDisplayer' &&
+                !_bleService.devices.contains(result.device)) {
+              _bleService.devices.add(result.device);
+            }
           }
-        }
-      });
-    });
-  }
-
-  /// Start scanning for Bluetooth devices
-  void _startScan() async {
-    setState(() {
-      isLoading = true;
-    });
-
-    try {
-      await _bleService.startScanning();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error scanning: $e"))
-      );
-    } finally {
-      setState(() {
-        isLoading = false;
-      });
-    }
-  }
-
-  /// Connect to a device and show a confirmation dialog
-  void _connectToDevice(fbp.BluetoothDevice device) async {
-    setState(() {
-      isLoading = true;
-    });
-
-    try {
-      await _bleService.connectToDevice(device);
-      
-      if (mounted) {
-        _showConnectedDialog(device);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Connection error: $e"))
-        );
-      }
-    } finally {
-      setState(() {
-        isLoading = false;
-      });
-    }
-  }
-
-  /// Show a dialog confirming successful connection
-  void _showConnectedDialog(fbp.BluetoothDevice device) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Connected'),
-          content: Text('You have connected to ${device.platformName}'),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('OK'),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
-        );
+        });
       },
-    );
-  }
-
-  /// Send prayer timings to a device
-  void _sendPrayerTimings(fbp.BluetoothDevice device) async {
-    setState(() {
-      isLoading = true;
-    });
-
-    try {
-      // Get and process prayer timings
-      await _prayerService.getPrayerTimings();
-      
-      // Send timings to device
-      await _prayerService.sendTimingsToDevice(device);
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Prayer timings sent successfully"))
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Error sending prayer timings: $e"))
-        );
-      }
-    } finally {
-      setState(() {
-        isLoading = false;
-      });
-    }
-  }
-
-  /// Show a dialog to enter and send a custom message
-  void _showSendMessageDialog(fbp.BluetoothDevice device) {
-    String message = '';
-    
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text('Enter text to send'),
-          content: TextField(
-            decoration: InputDecoration(
-              hintText: 'Enter your message'
-            ),
-            onChanged: (value) {
-              message = value;
-            },
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: Text('Cancel'),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-            TextButton(
-              child: Text('Send'),
-              onPressed: () async {
-                Navigator.of(context).pop();
-                
-                if (message.isNotEmpty) {
-                  try {
-                    await _bleService.sendMessage(device, message);
-                    
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("Message sent successfully"))
-                      );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("Error sending message: $e"))
-                      );
-                    }
-                  }
-                }
-              },
-            ),
-          ],
-        );
+      onError: (Object error) {
+        debugPrint('Bluetooth scan: $error');
+        _showFeedback('Scan failed. Check Bluetooth and try again.');
       },
-    );
-  }
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Bluetooth Devices'),
-        centerTitle: true,
-      ),
-      body: Stack(
-        children: [
-          // Main content
-          _bleService.devices.isEmpty
-              ? Center(child: Text('No devices found. Tap Scan to begin.'))
-              : ListView.builder(
-                  itemCount: _bleService.devices.length,
-                  itemBuilder: (context, index) {
-                    return DeviceListItem(
-                      device: _bleService.devices[index],
-                      onConnect: _connectToDevice,
-                      onSendTimings: _sendPrayerTimings,
-                      onSendMessage: _showSendMessageDialog,
-                    );
-                  },
-                ),
-          
-          // Loading indicator
-          if (isLoading)
-            Container(
-              color: Colors.black.withOpacity(0.3),
-              child: Center(
-                child: CircularProgressIndicator(),
-              ),
-            ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _bleService.isScanning ? null : _startScan,
-        tooltip: 'Scan for devices',
-        child: const Text('Scan'),
-      ),
     );
   }
 
   @override
   void dispose() {
+    _scanSubscription.cancel();
     _bleService.dispose();
     super.dispose();
   }
-}
 
-/// Widget for displaying a single device list item
-class DeviceListItem extends StatelessWidget {
-  final fbp.BluetoothDevice device;
-  final Function(fbp.BluetoothDevice) onConnect;
-  final Function(fbp.BluetoothDevice) onSendTimings;
-  final Function(fbp.BluetoothDevice) onSendMessage;
+  Future<void> _scan() async {
+    await _runAction(
+      status: 'Scanning for displayers…',
+      failure: 'Scan failed. Check Bluetooth and try again.',
+      action: _bleService.startScanning,
+    );
+    if (mounted) setState(() => _hasScanned = true);
+  }
 
-  const DeviceListItem({
-    Key? key,
-    required this.device,
-    required this.onConnect,
-    required this.onSendTimings,
-    required this.onSendMessage,
-  }) : super(key: key);
+  Future<void> _runAction({
+    required String status,
+    required String failure,
+    required Future<void> Function() action,
+    String? success,
+  }) async {
+    if (_operation != null) return;
+    setState(() => _operation = status);
+
+    try {
+      await action();
+      if (success != null) _showFeedback(success);
+    } catch (error) {
+      debugPrint('$status $error');
+      _showFeedback(failure);
+    } finally {
+      if (mounted) setState(() => _operation = null);
+    }
+  }
+
+  void _showFeedback(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final devices = _bleService.devices;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Bluetooth Devices')),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonalIcon(
+                onPressed: _operation == null ? _scan : null,
+                icon: const Icon(Icons.bluetooth_searching),
+                label: const Text('Scan for devices'),
+              ),
+            ),
+            if (_operation case final status?) ...[
+              const SizedBox(height: 12),
+              const LinearProgressIndicator(),
+              const SizedBox(height: 8),
+              Semantics(
+                liveRegion: true,
+                child: Text(status, style: theme.textTheme.bodyMedium),
+              ),
+            ],
+            const SizedBox(height: 20),
+            if (devices.isEmpty && _operation == null)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.bluetooth, color: colors.primary, size: 28),
+                      const SizedBox(height: 12),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          _hasScanned
+                              ? 'No displayers found'
+                              : 'Find your displayer',
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Turn on your PrayerDisplayer and keep it nearby while you scan.',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            for (final device in devices)
+              Padding(
+                key: ValueKey(device.remoteId),
+                padding: const EdgeInsets.only(bottom: 12),
+                child: StreamBuilder<fbp.BluetoothConnectionState>(
+                  stream: device.connectionState,
+                  initialData: device.isConnected
+                      ? fbp.BluetoothConnectionState.connected
+                      : fbp.BluetoothConnectionState.disconnected,
+                  builder: (context, snapshot) => DeviceListItem(
+                    device: device,
+                    isConnected:
+                        snapshot.data == fbp.BluetoothConnectionState.connected,
+                    isBusy: _operation != null,
+                    onConnect: () => _runAction(
+                      status: 'Connecting to ${device.platformName}…',
+                      failure:
+                          'Could not connect. Keep the displayer nearby and try again.',
+                      action: () => _bleService.connectToDevice(device),
+                    ),
+                    onSendTimings: () => _runAction(
+                      status: 'Sending prayer times…',
+                      failure:
+                          'Could not send prayer times. Check the connection and try again.',
+                      success: 'Prayer times sent.',
+                      action: () async {
+                        await _prayerService.getPrayerTimings();
+                        await _prayerService.sendTimingsToDevice(device);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class DeviceListItem extends StatelessWidget {
+  final fbp.BluetoothDevice device;
+  final bool isConnected;
+  final bool isBusy;
+  final VoidCallback onConnect;
+  final VoidCallback onSendTimings;
+
+  const DeviceListItem({
+    super.key,
+    required this.device,
+    required this.isConnected,
+    required this.isBusy,
+    required this.onConnect,
+    required this.onSendTimings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final name = device.platformName;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Padding(
-        padding: const EdgeInsets.all(8.0),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              device.platformName,
-              style: Theme.of(context).textTheme.titleLarge,
+            Semantics(
+              header: true,
+              child: Text(
+                name.isEmpty ? 'PrayerDisplayer' : name,
+                style: theme.textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
             ),
+            const SizedBox(height: 4),
             Text(
-              'ID: ${device.remoteId}',
-              style: Theme.of(context).textTheme.bodyMedium,
+              device.remoteId.toString(),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
             ),
-            SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                ElevatedButton(
-                  onPressed: () => onConnect(device),
-                  child: const Text('Connect'),
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                isConnected ? 'Connected' : 'Disconnected',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: isConnected ? colors.primary : colors.onSurfaceVariant,
                 ),
-                ElevatedButton(
-                  onPressed: () => onSendTimings(device),
-                  child: const Text('Send Timings'),
-                ),
-                ElevatedButton(
-                  onPressed: () => onSendMessage(device),
-                  child: const Text('Send Message'),
-                ),
-              ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed:
+                  isBusy ? null : (isConnected ? onSendTimings : onConnect),
+              child: Text(
+                isConnected ? 'Send prayer times' : 'Connect',
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
         ),

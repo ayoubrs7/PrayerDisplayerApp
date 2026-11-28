@@ -19,6 +19,8 @@ allprojects {
 }
 
 rootProject.buildDir = '../build'
+// Flutter 3.19 does not expose its SDK settings to plugin subprojects.
+rootProject.ext.flutter = [compileSdkVersion: 35]
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }

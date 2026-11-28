@@ -17,22 +17,20 @@ class BleService {
   /// List of discovered PrayerDisplayer devices
   List<fbp.BluetoothDevice> devices = [];
 
-  /// Convert a string to a list of Unicode code units for Bluetooth transmission
-  List<int> stringToUnicode(String input) {
-    return input.codeUnits;
-  }
-
   /// Start scanning for PrayerDisplayer devices
   Future<void> startScanning() async {
     isScanning = true;
     devices.clear();
 
-    await fbp.FlutterBluePlus.startScan(
-      withNames: ["PrayerDisplayer"], 
-      timeout: Duration(seconds: 4)
-    );
-    
-    return Future.value();
+    try {
+      await fbp.FlutterBluePlus.startScan(
+        withNames: ['PrayerDisplayer'],
+        timeout: const Duration(seconds: 4),
+      );
+      await fbp.FlutterBluePlus.isScanning.firstWhere((scanning) => !scanning);
+    } finally {
+      isScanning = false;
+    }
   }
   
   /// Stop scanning for Bluetooth devices
@@ -74,11 +72,6 @@ class BleService {
       print("Error sending data: $e");
       rethrow;
     }
-  }
-
-  /// Send a string message to a connected device
-  Future<void> sendMessage(fbp.BluetoothDevice device, String message) async {
-    await sendData(device, stringToUnicode(message));
   }
 
   /// Dispose of resources
