@@ -4,42 +4,45 @@ import 'package:prayer_displayer_app/screens/prayer_times_screen.dart';
 
 /// Navigation container that manages app screens
 class NavigationContainer extends StatefulWidget {
+  const NavigationContainer({super.key});
+
   @override
-  _NavigationContainerState createState() => _NavigationContainerState();
+  State<NavigationContainer> createState() => _NavigationContainerState();
 }
 
 class _NavigationContainerState extends State<NavigationContainer> {
   int _selectedIndex = 0;
-  
-  static final List<Widget> _screens = [
+
+  static const List<Widget> _screens = [
     DeviceListScreen(),
     PrayerTimesScreen(),
   ];
-  
+
   void _onItemTapped(int index) {
     setState(() {
       _selectedIndex = index;
     });
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: _screens[_selectedIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        items: const <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bluetooth),
+      bottomNavigationBar: NavigationBar(
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.bluetooth_outlined),
+            selectedIcon: Icon(Icons.bluetooth),
             label: 'Displayer',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.schedule),
+          NavigationDestination(
+            icon: Icon(Icons.schedule_outlined),
+            selectedIcon: Icon(Icons.schedule),
             label: 'Prayer Times',
           ),
         ],
-        currentIndex: _selectedIndex,
-        selectedItemColor: Colors.blue,
-        onTap: _onItemTapped,
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: _onItemTapped,
       ),
     );
   }

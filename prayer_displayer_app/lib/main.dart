@@ -11,53 +11,83 @@ void main() {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
-  
-  runApp(PrayerDisplayerApp());
+
+  runApp(const PrayerDisplayerApp());
 }
 
 /// Main application widget
 class PrayerDisplayerApp extends StatelessWidget {
+  const PrayerDisplayerApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Prayer Displayer',
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-        visualDensity: VisualDensity.adaptivePlatformDensity,
-      ),
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
       home: _getPlatformSpecificHome(),
       debugShowCheckedModeBanner: false,
     );
   }
-  
+
+  ThemeData _buildTheme(Brightness brightness) {
+    final colors = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF1A624D),
+      brightness: brightness,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: colors,
+      scaffoldBackgroundColor: colors.surface,
+      appBarTheme: AppBarTheme(
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
+        titleTextStyle: TextStyle(
+          color: colors.onSurface,
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      cardTheme: CardTheme(
+        color: colors.surfaceVariant,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      snackBarTheme:
+          const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    );
+  }
+
   /// Returns platform-specific home screen
   Widget _getPlatformSpecificHome() {
     // Check if running on Android or iOS
     if (Platform.isAndroid || Platform.isIOS) {
-      return NavigationContainer();
+      return const NavigationContainer();
     } else {
       // Show unsupported platform message for desktop and web
       return Scaffold(
         appBar: AppBar(
-          title: Text('Prayer Displayer'),
+          title: const Text('Prayer Displayer'),
           centerTitle: true,
         ),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
+              const Icon(
                 Icons.bluetooth_disabled,
                 size: 80,
                 color: Colors.grey,
               ),
-              SizedBox(height: 20),
-              Text(
+              const SizedBox(height: 20),
+              const Text(
                 'Bluetooth functionality is only available on mobile devices.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 18),
               ),
-              SizedBox(height: 10),
+              const SizedBox(height: 10),
               Text(
                 'Please run this app on an Android or iOS device.',
                 textAlign: TextAlign.center,
